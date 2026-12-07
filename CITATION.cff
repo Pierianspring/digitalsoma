@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use DigitalSoma in your research, please cite it using this metadata."
 type: software
 title: "DigitalSoma: A Physics-Based Digital Twin Framework for Real-Time Animal Physiology Monitoring"
-version: "3.0.0"
+version: "3.1.0"
 date-released: "2026-04-08"
 license: CC-BY-NC-SA-4.0
 url: "https://github.com/BioTwinR/digitalsoma"

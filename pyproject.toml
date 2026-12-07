@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "digitalsoma"
-version = "3.0.0"
-description = "A physics-based digital twin framework for real-time animal physiology monitoring"
+version = "3.1.0"
+description = "A physics-based digital twin framework for physiology monitoring of animals and human ICU patients"
 readme = "README.md"
 license = { text = "CC-BY-NC-SA-4.0" }
 authors = [
@@ -28,6 +28,9 @@ keywords = [
     "sensor fusion",
     "Sus scrofa",
     "Equus caballus",
+    "Homo sapiens",
+    "sepsis",
+    "clinical decision support",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -52,7 +55,8 @@ dependencies = []
 [project.optional-dependencies]
 yaml = ["PyYAML>=6.0"]
 llm  = ["anthropic>=0.20"]
-dev  = ["pytest>=7.0", "PyYAML>=6.0", "build>=1.0", "twine>=4.0"]
+sepsis = ["numpy>=1.22"]
+dev  = ["pytest>=7.0", "PyYAML>=6.0", "numpy>=1.22", "pandas>=1.5", "build>=1.0", "twine>=4.0"]
 
 [project.urls]
 Homepage      = "https://github.com/Pierianspring/digitalsoma"

@@ -6,6 +6,31 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [3.1.0] — unreleased
+
+### Added
+- **Human (adult ICU) twins** — new `digitalsoma.human` package, imported automatically:
+  - `human_adult` animal-type template (*Homo sapiens*, NCBITaxon 9606) with human alarm limits that replace the bovine defaults, approximate adult reference ranges, and the veterinary VeDDRA screen switched off
+  - human vocabulary: 12 new canonical properties (lactate, total bilirubin, platelets, bicarbonate, urea, calcium, chloride, potassium, magnesium, phosphate, end-tidal CO2, ICU hours) and `physionet_to_readings()`, a unit-converting mapper for PhysioNet/CinC records (for example creatinine mg/dL to umol/L, lactate mg/dL to mmol/L)
+  - bedside-rule calculators registered as the "human" solver pack: SIRS count, qSOFA count (no mentation criterion, maximum 2), shock index, organ-dysfunction flags
+- **Sepsis model plug-in** (`digitalsoma.human.risk`, needs numpy): `SepsisRiskModel` (RBF-SVM artifact with preprocessing and thresholds), `attach_sepsis_model()`, 107-feature builder identical to the study definition, `calibrate_thresholds()`
+- **Expert-in-the-loop alerting** (`ExpertLoop`): plain threshold, or threshold with a clinician asked about uncertain hours; the answer is given in Python (`twin.sepsis.answer(...)`) and is not a language-model tool
+- **Clinician question tools** (5 read-only LLM tools, 16 in total): `ds_risk_status`, `ds_risk_trend`, `ds_alert_explain`, `ds_data_gaps`, `ds_reference_check`; human system prompt and context (`digitalsoma.human.clinician`)
+- `digitalsoma.human.chat.ask()` — tool-use loop for Anthropic-style clients; offers only read-only tools and refuses any other call (the model cannot call `ds_update`)
+- `register_method(name, fn, summary_keys=[...])`, `DigitalSoma.register_summary_keys()` and `DigitalSoma.summary_keys`: custom solver outputs now appear in `describe()` and in the `ds_update` summary
+- `DigitalSoma.register_alarm_handler(fn)`: public passthrough to the alarm observer hook
+- `update_sync(readings, timestamp=...)`: explicit timestamps for replaying recorded data; history records now list which keys were measured; `DynamicLayer.last_observed()`
+- `register_solver_pack()` and template keys `solver_pack`, `disable_solvers`, `alarm_thresholds`, `replace_default_alarms`, `reference_ranges`
+- examples `e6_human_sepsis_twin.py`, `e7_clinician_chat.py` and an example model in `examples/models/` (trained on public data, **not for clinical use**)
+- 30 new tests (`tests/test_human.py`)
+
+### Notes
+- Animal twins behave exactly as in 3.0.0 (all 124 existing tests pass unchanged).
+- The study feature `lactate_gt2` compares PhysioNet lactate in mg/dL with 2; it is kept as trained so the example model sees its training features. The twin's own organ-flag calculator uses mmol/L.
+- Optional dependency: `pip install digitalsoma[sepsis]` (numpy). Core remains dependency-free.
+
+---
+
 ## [3.0.0] — 2026-03-30
 
 ### Added
