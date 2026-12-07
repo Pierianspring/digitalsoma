@@ -64,7 +64,9 @@ PHYSIONET_MAP: Dict[str, Tuple[str, float]] = {
     "Chloride": ("chloride_mmol_L", 1.0),
     "Creatinine": ("creatinine_umol_L", 88.4),
     "Glucose": ("blood_glucose_mmol_L", 0.0555),
-    "Lactate": ("lactate_mmol_L", 0.111),    # mg/dL -> mmol/L
+    # PhysioNet documents lactate as mg/dL, but the recorded values behave as mmol/L
+    # (set A median 1.5, 95th percentile 4.2), so they are used unchanged.
+    "Lactate": ("lactate_mmol_L", 1.0),
     "Magnesium": ("magnesium_mg_dL", 1.0),
     "Phosphate": ("phosphate_mg_dL", 1.0),
     "Potassium": ("potassium_mmol_L", 1.0),

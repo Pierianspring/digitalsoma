@@ -145,7 +145,7 @@ risk model as one object. Uncertain hours can be put to a clinician (expert in t
 question the twin through five read-only language-model tools. This is decision support, not a diagnostic device;
 the example model is trained on public data and is not for clinical use. See `examples/e6_*` and `examples/e7_*`; `examples/e8_worked_examples.md` holds recorded clinician questions on five test patients.
 
-Known limitations (details in `CHANGELOG.md`): the study feature `lactate_gt2` uses the raw PhysioNet mg/dL value, human variables have no LOINC codes yet, the expert in the study is simulated from recorded labels, and the explanation tool describes unusual features (often measurement patterns) rather than causes.
+Known limitations (details in `CHANGELOG.md`): human variables have no LOINC codes yet, the expert in the study is simulated from recorded labels, and the explanation tool describes unusual features (often measurement patterns) rather than causes.
 
 ## HL7 FHIR R4 integration
 
