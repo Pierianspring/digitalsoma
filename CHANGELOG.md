@@ -6,7 +6,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
-## [3.1.0] — unreleased
+## [3.1.0] — 2026-12-07
 
 ### Added
 - **Human (adult ICU) twins** — new `digitalsoma.human` package, imported automatically:
@@ -21,12 +21,20 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `DigitalSoma.register_alarm_handler(fn)`: public passthrough to the alarm observer hook
 - `update_sync(readings, timestamp=...)`: explicit timestamps for replaying recorded data; history records now list which keys were measured; `DynamicLayer.last_observed()`
 - `register_solver_pack()` and template keys `solver_pack`, `disable_solvers`, `alarm_thresholds`, `replace_default_alarms`, `reference_ranges`
+- `examples/e8_worked_examples.md`: 13 clinician questions on five test-patient twins, with the tool calls, tool results and answers (run in a chat session with Claude acting as the model and the expert simulated from the recorded label; not an API run and not repeatable by others; every number in each answer checked against the tool results)
 - examples `e6_human_sepsis_twin.py`, `e7_clinician_chat.py` and an example model in `examples/models/` (trained on public data, **not for clinical use**)
 - 30 new tests (`tests/test_human.py`)
 
 ### Notes
 - Animal twins behave exactly as in 3.0.0 (all 124 existing tests pass unchanged).
 - The study feature `lactate_gt2` compares PhysioNet lactate in mg/dL with 2; it is kept as trained so the example model sees its training features. The twin's own organ-flag calculator uses mmol/L.
+
+### Known limitations
+- **`lactate_gt2` unit.** The study feature `lactate_gt2` compares the raw PhysioNet lactate value (mg/dL) with 2, so it does not mean "lactate above 2 mmol/L". It is kept as trained so the example model scores match the study exactly (replay test). Fixing it needs a model refit and is left for a later release.
+- **No LOINC codes yet** for the 12 new human variables, so FHIR export of human twins does not carry them.
+- **Simulated expert.** In the study the expert's answer is taken from the recorded label; a real clinician can be wrong. `answer()` is Python-only and is never offered to a language model.
+- **Explanations are descriptive.** `ds_alert_explain` lists the most unusual features against the training patients. Many are measurement-pattern features (how often or how recently a test was taken), not physiology, and they do not state what caused an alert.
+- **Not for clinical use.** The example model is trained on public ICU data (PhysioNet/CinC 2019, hospital systems A and B), has no external validation, and is a research artifact, not a medical device.
 - Optional dependency: `pip install digitalsoma[sepsis]` (numpy). Core remains dependency-free.
 
 ---

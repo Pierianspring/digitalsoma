@@ -143,7 +143,9 @@ twin.update_sync(physionet_to_readings({"HR": 112, "Temp": 38.6, "Resp": 24}), t
 The twin holds the patient's data, the bedside rules (SIRS, qSOFA, shock index, organ flags) and the fitted
 risk model as one object. Uncertain hours can be put to a clinician (expert in the loop), and a clinician can
 question the twin through five read-only language-model tools. This is decision support, not a diagnostic device;
-the example model is trained on public data and is not for clinical use. See `examples/e6_*` and `examples/e7_*`.
+the example model is trained on public data and is not for clinical use. See `examples/e6_*` and `examples/e7_*`; `examples/e8_worked_examples.md` holds recorded clinician questions on five test patients.
+
+Known limitations (details in `CHANGELOG.md`): the study feature `lactate_gt2` uses the raw PhysioNet mg/dL value, human variables have no LOINC codes yet, the expert in the study is simulated from recorded labels, and the explanation tool describes unusual features (often measurement patterns) rather than causes.
 
 ## HL7 FHIR R4 integration
 

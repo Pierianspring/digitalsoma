@@ -854,6 +854,14 @@ to a language model and refuses everything else. The language model cannot inges
 
 **Limits.** The example model is trained on public data, evaluated retrospectively, and is not for clinical use.
 
+**Known limitations in 3.1.0.**
+
+- `lactate_gt2` compares the raw PhysioNet lactate value (mg/dL) with 2, as in the study; it is not a mmol/L threshold. The twin's own organ-flag calculator uses mmol/L.
+- The 12 new human variables have no LOINC codes yet.
+- The expert's answer in the study is taken from the recorded label (a simulated, never-wrong expert). A real clinician can be wrong.
+- `ds_alert_explain` shows how unusual the current features are compared with the training patients. Many of these are measurement patterns (testing frequency, time since last measurement). It does not state a cause.
+- The model has no external validation (MIMIC-IV and eICU are planned).
+
 ---
 
 ## 13. Canonical property reference
