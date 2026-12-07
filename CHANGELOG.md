@@ -11,7 +11,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 - **Human (adult ICU) twins** — new `digitalsoma.human` package, imported automatically:
   - `human_adult` animal-type template (*Homo sapiens*, NCBITaxon 9606) with human alarm limits that replace the bovine defaults, approximate adult reference ranges, and the veterinary VeDDRA screen switched off
-  - human vocabulary: 12 new canonical properties (lactate, total bilirubin, platelets, bicarbonate, urea, calcium, chloride, potassium, magnesium, phosphate, end-tidal CO2, ICU hours) and `physionet_to_readings()`, a unit-converting mapper for PhysioNet/CinC records (for example creatinine mg/dL to umol/L, lactate mg/dL to mmol/L)
+  - human vocabulary: 12 new canonical properties (lactate, total bilirubin, platelets, bicarbonate, urea, calcium, chloride, potassium, magnesium, phosphate, end-tidal CO2, ICU hours) and `physionet_to_readings()`, a unit-converting mapper for PhysioNet/CinC records (for example creatinine mg/dL to umol/L; lactate is used as recorded because its values are already mmol/L)
   - bedside-rule calculators registered as the "human" solver pack: SIRS count, qSOFA count (no mentation criterion, maximum 2), shock index, organ-dysfunction flags
 - **Sepsis model plug-in** (`digitalsoma.human.risk`, needs numpy): `SepsisRiskModel` (RBF-SVM artifact with preprocessing and thresholds), `attach_sepsis_model()`, 107-feature builder identical to the study definition, `calibrate_thresholds()`
 - **Expert-in-the-loop alerting** (`ExpertLoop`): plain threshold, or threshold with a clinician asked about uncertain hours; the answer is given in Python (`twin.sepsis.answer(...)`) and is not a language-model tool
@@ -27,15 +27,14 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Notes
 - Animal twins behave exactly as in 3.0.0 (all 124 existing tests pass unchanged).
-- The study feature `lactate_gt2` compares PhysioNet lactate in mg/dL with 2; it is kept as trained so the example model sees its training features. The twin's own organ-flag calculator uses mmol/L.
+- PhysioNet documents lactate as mg/dL, but the recorded values behave as mmol/L (set A median 1.5, 95th percentile 4.2), so they are used unchanged. The study feature `lactate_gt2` therefore means lactate above 2 mmol/L, and the twin's organ-flag calculator sees the same value.
+- Optional dependency: `pip install digitalsoma[sepsis]` (numpy). Core remains dependency-free.
 
 ### Known limitations
-- **`lactate_gt2` unit.** The study feature `lactate_gt2` compares the raw PhysioNet lactate value (mg/dL) with 2, so it does not mean "lactate above 2 mmol/L". It is kept as trained so the example model scores match the study exactly (replay test). Fixing it needs a model refit and is left for a later release.
 - **No LOINC codes yet** for the 12 new human variables, so FHIR export of human twins does not carry them.
 - **Simulated expert.** In the study the expert's answer is taken from the recorded label; a real clinician can be wrong. `answer()` is Python-only and is never offered to a language model.
 - **Explanations are descriptive.** `ds_alert_explain` lists the most unusual features against the training patients. Many are measurement-pattern features (how often or how recently a test was taken), not physiology, and they do not state what caused an alert.
 - **Not for clinical use.** The example model is trained on public ICU data (PhysioNet/CinC 2019, hospital systems A and B), has no external validation, and is a research artifact, not a medical device.
-- Optional dependency: `pip install digitalsoma[sepsis]` (numpy). Core remains dependency-free.
 
 ---
 

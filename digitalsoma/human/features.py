@@ -7,9 +7,9 @@ last-observation-carried-forward values, 6-hour trends of the six vitals,
 admission fields, measurement-pattern features and bedside-rule flags.
 Inputs are in PhysioNet units; the twin converts from canonical units first.
 
-Note on ``lactate_gt2``: as in the study it compares the PhysioNet lactate value
-(mg/dL) with 2. It is kept unchanged so that the fitted model sees exactly the
-features it was trained on. The twin's own organ-flag calculator uses mmol/L.
+Note on lactate: PhysioNet documents lactate as mg/dL, but the recorded values behave
+as mmol/L (median about 1.5), so ``lactate_gt2`` means "lactate above 2 mmol/L" and
+the twin's own organ-flag calculator uses the same value without conversion.
 """
 from __future__ import annotations
 

@@ -67,9 +67,10 @@ class TestHumanTwin:
             assert math.isclose(back, 1.7, rel_tol=1e-12)
 
     def test_unit_conversions(self):
-        r = physionet_to_readings({"Creatinine": 1.0, "Lactate": 18.018, "Glucose": 90.0, "Bilirubin_total": 1.0, "BUN": 14.0})
+        r = physionet_to_readings({"Creatinine": 1.0, "Lactate": 2.0, "Glucose": 90.0, "Bilirubin_total": 1.0, "BUN": 14.0})
         assert math.isclose(r["creatinine_umol_L"], 88.4)
-        assert math.isclose(r["lactate_mmol_L"], 2.0, abs_tol=1e-3)
+        assert math.isclose(r["lactate_mmol_L"], 2.0, abs_tol=1e-3)   # used as recorded: values are already mmol/L
+        assert physionet_to_readings({"Lactate": 2.6})["lactate_mmol_L"] == 2.6
         assert math.isclose(r["blood_glucose_mmol_L"], 5.0, abs_tol=0.01)
         assert math.isclose(r["bilirubin_total_umol_L"], 17.104)
         assert math.isclose(r["urea_mmol_L"], 5.0, abs_tol=0.01)
@@ -80,7 +81,7 @@ class TestHumanTwin:
     def test_bedside_rules(self):
         ds = human()
         st = ds.update_sync(physionet_to_readings(
-            {"HR": 112, "Temp": 38.6, "Resp": 24, "SBP": 95, "MAP": 62, "O2Sat": 93, "WBC": 14, "Lactate": 27.0, "Creatinine": 2.3}))
+            {"HR": 112, "Temp": 38.6, "Resp": 24, "SBP": 95, "MAP": 62, "O2Sat": 93, "WBC": 14, "Lactate": 3.0, "Creatinine": 2.3}))
         assert st["sirs_count"] == 4 and st["qsofa_count"] == 2
         assert math.isclose(st["shock_index"], 112 / 95)
         assert set(st["organ_flag_names"]) == {"low_map", "raised_lactate", "raised_creatinine"}
@@ -245,7 +246,7 @@ class TestClinicianTools:
         attach_sepsis_model(ds, tiny_model(-10.0, 10.0))
         for h in range(n):
             ds.update_sync(physionet_to_readings({"HR": 95, "O2Sat": 96, "Temp": 38.4, "SBP": 110, "MAP": 75, "Resp": 21,
-                                                  "Lactate": 18.0 if h == 3 else float("nan")}), timestamp=3600.0 * h)
+                                                  "Lactate": 1.9 if h == 3 else float("nan")}), timestamp=3600.0 * h)
         return ds, SomaDispatcher(ds)
 
     def test_tool_count(self):
