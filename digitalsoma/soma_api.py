@@ -106,11 +106,32 @@ _ANIMAL_TYPE_REGISTRY: Dict[str, Dict[str, Any]] = {
 }
 
 
+_SOLVER_PACKS: Dict[str, Callable[["DigitalSoma"], None]] = {}
+
+
+def register_solver_pack(name: str, fn: Callable[["DigitalSoma"], None]) -> None:
+    """
+    Register a solver pack: a function that adds a group of solvers (and their
+    summary keys) to a twin. An animal-type template selects a pack with the
+    template key ``"solver_pack"``; it is applied by ``build_soma()``.
+    """
+    _SOLVER_PACKS[name] = fn
+
+
 def register_animal_type(name: str, config: Dict[str, Any]) -> None:
     """Add a custom animal type template to the registry."""
     _ANIMAL_TYPE_REGISTRY[name] = copy.deepcopy(config)
     logger.info("ATR: registered animal type '%s'", name)
 
+
+# Keys shown in summary views (describe(), ds_update) by default.
+# Solvers can add more via register_method(..., summary_keys=[...]).
+DEFAULT_SUMMARY_KEYS: List[str] = [
+    "core_temp_C", "heart_rate_bpm", "respiratory_rate_bpm",
+    "spo2_pct", "blood_glucose_mmol_L", "cortisol_nmol_L",
+    "cardiac_output_L_min", "rmr_W", "thermal_comfort_index",
+    "physiological_stress_index", "adverse_event_score",
+]
 
 # ---------------------------------------------------------------------------
 # Structural Layer dataclasses
@@ -213,6 +234,7 @@ class DynamicLayer:
     def __init__(self, tes: ThresholdEventSystem) -> None:
         self._kvs: Dict[str, Any] = {}
         self._tsl: List[Dict[str, Any]] = []
+        self._last_obs: Dict[str, float] = {}
         self._tes = tes
 
     # -- state access --------------------------------------------------------
@@ -228,8 +250,19 @@ class DynamicLayer:
 
     # -- time-series ---------------------------------------------------------
 
-    def log_snapshot(self, extra: Optional[Dict[str, Any]] = None) -> None:
-        record = {"timestamp": time.time(), "state": self.snapshot()}
+    def mark_observed(self, key: str, timestamp: Optional[float] = None) -> None:
+        """Record when *key* last received a real (measured) value."""
+        self._last_obs[canonical_key(key)] = time.time() if timestamp is None else timestamp
+
+    def last_observed(self) -> Dict[str, float]:
+        """Map canonical key -> timestamp of its most recent measured value."""
+        return dict(self._last_obs)
+
+    def log_snapshot(
+        self, extra: Optional[Dict[str, Any]] = None, timestamp: Optional[float] = None
+    ) -> None:
+        record = {"timestamp": time.time() if timestamp is None else timestamp,
+                  "state": self.snapshot()}
         if extra:
             record.update(extra)
         self._tsl.append(record)
@@ -287,12 +320,26 @@ class ModelZoo:
     def __init__(self) -> None:
         self._registry: Dict[str, Callable[[Dict, Dict], Dict]] = {}
         self._order: List[str] = []
+        self._summary_keys: Dict[str, List[str]] = {}
 
-    def register_method(self, name: str, fn: Callable[[Dict, Dict], Dict]) -> None:
-        """Register (or replace) a solver by name."""
+    def register_method(
+        self,
+        name: str,
+        fn: Callable[[Dict, Dict], Dict],
+        summary_keys: Optional[List[str]] = None,
+    ) -> None:
+        """
+        Register (or replace) a solver by name.
+
+        summary_keys : optional list of canonical keys this solver produces
+            that should appear in the natural-language summary views
+            (``describe()`` and the ``ds_update`` tool summary).
+        """
         if name not in self._registry:
             self._order.append(name)
         self._registry[name] = fn
+        if summary_keys is not None:
+            self._summary_keys[name] = list(summary_keys)
         logger.info("ModelZoo: registered solver '%s'", name)
 
     def unregister_method(self, name: str) -> None:
@@ -300,7 +347,17 @@ class ModelZoo:
         if name in self._registry:
             del self._registry[name]
             self._order.remove(name)
+            self._summary_keys.pop(name, None)
             logger.info("ModelZoo: unregistered solver '%s'", name)
+
+    def summary_keys(self) -> List[str]:
+        """Summary keys contributed by registered solvers, in solver order."""
+        out: List[str] = []
+        for name in self._order:
+            for k in self._summary_keys.get(name, []):
+                if k not in out:
+                    out.append(k)
+        return out
 
     def run(self, params: Dict[str, Any], state: Dict[str, Any]) -> Dict[str, Any]:
         """
@@ -568,6 +625,9 @@ class DigitalSoma:
 
         self._soma_id: str = str(uuid.uuid4())
         self._built: bool = False
+        self._summary_override: Optional[List[str]] = None
+        self._ctx: Dict[str, Any] = {}          # context of the update in progress (for solvers)
+        self.sepsis = None                       # set by digitalsoma.human.attach_sepsis_model()
 
     # -- Structural Layer ----------------------------------------------------
 
@@ -603,6 +663,13 @@ class DigitalSoma:
             "cortisol_normal_nmol_L":self._sl.get("cortisol_normal_nmol_L", 30.0),
         }
 
+        # Template-defined alarm limits (replace the bovine defaults when requested)
+        if self._sl.get("alarm_thresholds"):
+            if self._sl.get("replace_default_alarms"):
+                self._tes._thresholds = copy.deepcopy(self._sl["alarm_thresholds"])
+            else:
+                self._tes._thresholds.update(copy.deepcopy(self._sl["alarm_thresholds"]))
+
         # Threshold overrides
         if config.alarm_thresholds:
             self._tes._thresholds.update(config.alarm_thresholds)
@@ -612,19 +679,34 @@ class DigitalSoma:
             asys = AnatomicalSystem(**sys_cfg)
             self._systems.append(asys)
 
+        # Template-selected solver changes (for example species with their own rule packs)
+        for solver_name in self._sl.get("disable_solvers", []):
+            self._zoo.unregister_method(solver_name)
+        pack = self._sl.get("solver_pack")
+        if pack:
+            if pack not in _SOLVER_PACKS:
+                raise ValueError(f"Unknown solver pack '{pack}'. Available: {list(_SOLVER_PACKS)}")
+            _SOLVER_PACKS[pack](self)
+
         self._built = True
         logger.info("DigitalSoma built: %s (%s)", config.animal_id, self._sl["taxa"])
         return self
 
     # -- Sensor ingest + solver chain ----------------------------------------
 
-    def update_sync(self, readings: Dict[str, Any]) -> Dict[str, Any]:
+    def update_sync(
+        self, readings: Dict[str, Any], timestamp: Optional[float] = None
+    ) -> Dict[str, Any]:
         """
         Ingest a sensor reading dict, resolve canonical keys, run the solver
         chain, update dynamic layer, check thresholds, log snapshot.
 
         Returns the full merged state dict (structural params + sensor readings
         + all derived solver outputs).
+
+        timestamp : optional time (seconds) to stamp this update with. Default is
+            the current wall-clock time. Pass an explicit value to replay
+            recorded data (for example hourly ICU records) in order.
 
         Mirrors DP update_sync().
         """
@@ -633,10 +715,16 @@ class DigitalSoma:
 
         # 1. Normalise incoming keys via ontology layer
         norm = normalise_dict(readings)
+        self._ctx = {
+            "timestamp": time.time() if timestamp is None else timestamp,
+            "readings": {k: v for k, v in norm.items() if v is not None},
+        }
 
         # 2. Write normalised readings into KV store
         for k, v in norm.items():
             self._dl.set(k, v)
+            if v is not None:
+                self._dl.mark_observed(k, timestamp)
 
         # 3. Build state dict: structural params + current KV store
         state = {**self._params, **self._dl.snapshot()}
@@ -656,7 +744,10 @@ class DigitalSoma:
                            len(fired), [e["label"] for e in fired])
 
         # 7. Log snapshot to TSL
-        self._dl.log_snapshot({"alarm_count": len(fired)})
+        self._dl.log_snapshot(
+            {"alarm_count": len(fired), "observed": sorted(self._ctx["readings"])},
+            timestamp=self._ctx["timestamp"],
+        )
 
         return self._dl.snapshot()
 
@@ -673,14 +764,60 @@ class DigitalSoma:
 
     # -- Solver extensibility ------------------------------------------------
 
-    def register_method(self, name: str, fn: Callable[[Dict, Dict], Dict]) -> None:
+    def register_method(
+        self,
+        name: str,
+        fn: Callable[[Dict, Dict], Dict],
+        summary_keys: Optional[List[str]] = None,
+    ) -> None:
         """
         Add a custom solver to the Model Zoo.
         Custom solvers can consume outputs of built-in solvers because
         they execute after all built-ins in the DAG chain.
         Mirrors DP register_method().
+
+        summary_keys : canonical keys this solver produces that should be
+            shown in ``describe()`` and in the ``ds_update`` tool summary.
         """
-        self._zoo.register_method(name, fn)
+        self._zoo.register_method(name, fn, summary_keys=summary_keys)
+
+    def register_alarm_handler(self, fn: Callable[[str, float, str], None]) -> None:
+        """
+        Register a callback fn(canonical_key, value, alarm_label) that is
+        called whenever a threshold alarm fires during ``update_sync()``.
+        Public passthrough to the Threshold Event System observer hook.
+        """
+        self._tes.register_handler(fn)
+
+    @property
+    def reference_ranges(self) -> Dict[str, Any]:
+        """Approximate reference ranges from the animal-type template (may be empty)."""
+        return copy.deepcopy(self._sl.get("reference_ranges", {}))
+
+    @property
+    def metadata(self) -> Dict[str, Any]:
+        """Free-form subject metadata passed in SomaConfig (for example age, sex)."""
+        return copy.deepcopy(self._sl.get("metadata", {}))
+
+    def register_summary_keys(self, keys: List[str], replace_defaults: bool = False) -> None:
+        """
+        Set keys for the summary views. With replace_defaults=True the animal-oriented
+        default list is replaced by *keys* (used by human twins); otherwise *keys* are added.
+        """
+        if replace_defaults:
+            self._summary_override = list(keys)
+        else:
+            base = self._summary_override if self._summary_override is not None else list(DEFAULT_SUMMARY_KEYS)
+            self._summary_override = base + [k for k in keys if k not in base]
+
+    @property
+    def summary_keys(self) -> List[str]:
+        """Keys shown in summary views: defaults (or the template's list) plus solver-registered keys."""
+        keys = list(self._summary_override) if self._summary_override is not None else list(DEFAULT_SUMMARY_KEYS)
+        for k in self._zoo.summary_keys():
+            if k not in keys:
+                keys.append(k)
+        return keys
 
     def unregister_method(self, name: str) -> None:
         """Remove a solver (built-in or custom) from the chain."""
@@ -768,15 +905,13 @@ class DigitalSoma:
             "",
             "--- Current physiological state ---",
         ]
-        priority_keys = [
-            "core_temp_C", "heart_rate_bpm", "respiratory_rate_bpm",
-            "spo2_pct", "blood_glucose_mmol_L", "cortisol_nmol_L",
-            "cardiac_output_L_min", "rmr_W", "thermal_comfort_index",
-            "physiological_stress_index", "adverse_event_score",
-        ]
-        for k in priority_keys:
+        for k in self.summary_keys:
             v = state.get(k)
-            if v is not None:
+            if v is None:
+                continue
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                lines.append(f"  {k:40s}: {v}")
+            else:
                 lines.append(f"  {k:40s}: {v:.4g}")
         ae_flags = state.get("ae_flags", [])
         if ae_flags:

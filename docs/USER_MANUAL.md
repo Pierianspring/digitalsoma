@@ -830,6 +830,32 @@ with urllib.request.urlopen(req) as resp:
 
 ---
 
+## 16. Human (adult ICU) twins — 3.1.0
+
+**Template.** `SomaConfig(animal_type="human_adult")` builds a *Homo sapiens* twin. Its alarm limits replace the bovine defaults,
+and the veterinary VeDDRA screen is not used. Subject details for the model go in `metadata`:
+`age_years`, `gender` (0 female, 1 male), `unit1`, `unit2`, `hosp_adm_time_h`.
+
+**Ingesting records.** Use `physionet_to_readings(row)` for PhysioNet/CinC records: it converts units and drops missing values.
+Do not pass raw mg/dL values directly (for example `Creatinine`) because the canonical units are SI.
+Use `update_sync(readings, timestamp=seconds)` to replay hourly records in order.
+
+**Calculators.** After each update the twin holds `sirs_count`, `qsofa_count` (no mentation criterion, so at most 2),
+`shock_index`, `organ_flag_count` and `organ_flag_names`.
+
+**Sepsis model.** `attach_sepsis_model(twin, model, use_expert=True, oracle=None)` registers the model as the solver
+`sepsis_risk` (outputs `sepsis_risk_score`, `sepsis_risk_evidence`, `sepsis_alert_state`). Hours before ICU hour 6, or before
+all six vital signs have been measured, are not scored. Alert states: `quiet`, `alert`, `query_pending`, `silenced`, `not_scored`.
+With `oracle=None`, uncertain hours become `query_pending` until `twin.sepsis.answer(is_septic)` is called.
+
+**Clinician questions.** Five read-only tools (`ds_risk_status`, `ds_risk_trend`, `ds_alert_explain`, `ds_data_gaps`,
+`ds_reference_check`) are available through `SomaDispatcher`. `digitalsoma.human.chat.ask()` offers only read-only tools
+to a language model and refuses everything else. The language model cannot ingest data or answer expert queries.
+
+**Limits.** The example model is trained on public data, evaluated retrospectively, and is not for clinical use.
+
+---
+
 ## 13. Canonical property reference
 
 A selection of the 44 canonical properties. Full list in `digitalsoma/ontology/vocab.py`.

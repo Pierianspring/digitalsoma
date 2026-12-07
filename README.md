@@ -128,6 +128,23 @@ Custom species registered via `register_animal_type(name, config)`.
 
 ---
 
+## Human ICU twins and sepsis decision support (3.1.0)
+
+```python
+from digitalsoma import build_soma, SomaConfig
+from digitalsoma.human import physionet_to_readings
+from digitalsoma.human.risk import SepsisRiskModel, attach_sepsis_model
+
+twin = build_soma(SomaConfig(animal_type="human_adult", metadata={"age_years": 67, "gender": 1}))
+risk = attach_sepsis_model(twin, SepsisRiskModel.load("examples/models/sepsis_svm_seed0.npz"))
+twin.update_sync(physionet_to_readings({"HR": 112, "Temp": 38.6, "Resp": 24}), timestamp=0)
+```
+
+The twin holds the patient's data, the bedside rules (SIRS, qSOFA, shock index, organ flags) and the fitted
+risk model as one object. Uncertain hours can be put to a clinician (expert in the loop), and a clinician can
+question the twin through five read-only language-model tools. This is decision support, not a diagnostic device;
+the example model is trained on public data and is not for clinical use. See `examples/e6_*` and `examples/e7_*`.
+
 ## HL7 FHIR R4 integration
 
 New in v3.0.0 — zero external dependencies:
