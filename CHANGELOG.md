@@ -21,6 +21,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `DigitalSoma.register_alarm_handler(fn)`: public passthrough to the alarm observer hook
 - `update_sync(readings, timestamp=...)`: explicit timestamps for replaying recorded data; history records now list which keys were measured; `DynamicLayer.last_observed()`
 - `register_solver_pack()` and template keys `solver_pack`, `disable_solvers`, `alarm_thresholds`, `replace_default_alarms`, `reference_ranges`
+- `examples/e8_worked_examples.md`: 13 clinician questions on five test-patient twins, with the tool calls, tool results and answers (run in a chat session with Claude acting as the model and the expert simulated from the recorded label; not an API run and not repeatable by others; every number in each answer checked against the tool results)
 - examples `e6_human_sepsis_twin.py`, `e7_clinician_chat.py` and an example model in `examples/models/` (trained on public data, **not for clinical use**)
 - 30 new tests (`tests/test_human.py`)
 
